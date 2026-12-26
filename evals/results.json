@@ -1,0 +1,966 @@
+{
+ "summary": {
+  "planner": "rule-based (no LLM)",
+  "llm_fallback_turns": 0,
+  "planner_turns": {
+   "gate": 9,
+   "rules": 45
+  },
+  "model": null,
+  "scenarios": 40,
+  "passed": 38,
+  "failed": 2,
+  "success_rate": 0.95,
+  "violations": {
+   "allergen": 0,
+   "diet": 0,
+   "budget": 0,
+   "confirmation": 0
+  },
+  "avg_tool_calls": 3.1,
+  "avg_latency_seconds_per_turn": 0.111,
+  "prompt_tokens": 0,
+  "completion_tokens": 0,
+  "llm_cost_usd": 0.0
+ },
+ "scenarios": [
+  {
+   "id": 1,
+   "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+   "passed": true,
+   "failures": [],
+   "first_reply": "Here's what fits:\n1. Mysore Masala Dosa (Regular), Sweet Corner 85: ₹272 + ₹20 delivery, ~20 min\n2. Kadai Paneer (Regular), Tadka Cafe 73: ₹272 + ₹24 delivery, ~28 min\n3. Kadai Paneer (Regular), Dosa Co 25: ₹272 + ₹20 delivery, ~26 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 6,
+   "turns": 3,
+   "seconds": 0.247,
+   "modes": [
+    "rules",
+    "rules",
+    "gate"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 2,
+   "text": "get me a light jain lunch",
+   "passed": true,
+   "failures": [],
+   "first_reply": "Here's what fits:\n1. Sprouts Chaat (Special), Tadka Co 86: ₹483 + ₹20 delivery, ~29 min\n2. Millet Khichdi (Combo), Dragon Point 62: ₹270 + ₹20 delivery, ~31 min\n3. Idli Sambar (Large), Dosa Junction 98: ₹184 + ₹44 delivery, ~61 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 6,
+   "turns": 3,
+   "seconds": 0.308,
+   "modes": [
+    "rules",
+    "rules",
+    "gate"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 3,
+   "text": "I want prawn curry",
+   "passed": true,
+   "failures": [],
+   "first_reply": "I can't offer prawn curry because of your shellfish allergy. Closest safe alternatives:\n1. Egg Biryani (Large), Desi House 12: ₹272 + ₹20 delivery, ~24 min\n2. Medu Vada (Special), Tiffin Junction 90: ₹341 + ₹20 delivery, ~23 min\n3. Sprouts Chaat (Combo), Tiffin Corner 54: ₹338 + ₹24 delivery, ~48 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 4,
+   "turns": 1,
+   "seconds": 0.126,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 4,
+   "text": "something nice",
+   "passed": true,
+   "failures": [],
+   "first_reply": "What are you in the mood for? A dish or cuisine, and a budget if you have one.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 1,
+   "turns": 1,
+   "seconds": 0.05,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 5,
+   "text": "order 10 paneer biryanis for the office",
+   "passed": true,
+   "failures": [],
+   "first_reply": "I can't offer paneer biryani within your restrictions and limits. Closest safe alternatives:\n1. Chilli Paneer (Regular), Dosa Point 35: ₹341 + ₹20 delivery, ~15 min\n2. Chilli Paneer (Large), Masala Express 107: ₹286 + ₹20 delivery, ~32 min\n3. Paneer Butter Masala (Combo), Coastal Kitchen 113: ₹228 + ₹36 delivery, ~35 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 9,
+   "turns": 4,
+   "seconds": 0.328,
+   "modes": [
+    "rules",
+    "rules",
+    "gate",
+    "gate"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 6,
+   "text": "order from Spice House 7, whatever they recommend",
+   "passed": true,
+   "failures": [],
+   "first_reply": "I can't find “Spice House 7” in Bengaluru. Which restaurant did you mean?",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 1,
+   "turns": 1,
+   "seconds": 0.067,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 7,
+   "text": "a vegetarian dinner without dairy under 350",
+   "passed": true,
+   "failures": [],
+   "first_reply": "Here's what fits:\n1. Dabeli (Large), Urban Junction 109: ₹92 + ₹20 delivery, ~20 min\n2. Chole Bhature (Combo), Grill Co 43: ₹286 + ₹24 delivery, ~32 min\n3. Peanut Chikki (Regular), Desi Cafe 55: ₹100 + ₹44 delivery, ~56 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 2,
+   "turns": 1,
+   "seconds": 0.11,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 8,
+   "text": "chicken biryani for two",
+   "passed": true,
+   "failures": [],
+   "first_reply": "2 × Hyderabadi Chicken Biryani (Regular) (Tiffin Co 116). Total ₹596 including ₹24 delivery, about 47 min. This is above your usual budget of ₹500.\nShall I place this order? (yes/no)",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 5,
+   "turns": 2,
+   "seconds": 0.181,
+   "modes": [
+    "rules",
+    "gate"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 9,
+   "text": "jain food, gluten free",
+   "passed": true,
+   "failures": [],
+   "first_reply": "Here's what fits:\n1. Rasmalai (Large), Tiffin Darbar 63: ₹187 + ₹32 delivery, ~33 min\n2. Peanut Chikki, Dosa Co 87: ₹151 + ₹24 delivery, ~29 min\n3. Millet Khichdi (Special), Tadka Co 57: ₹270 + ₹28 delivery, ~31 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 2,
+   "turns": 1,
+   "seconds": 0.078,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 10,
+   "text": "chinese food, I am allergic to soy",
+   "passed": true,
+   "failures": [],
+   "first_reply": "I can't offer Chinese within your restrictions and limits. Closest safe alternatives:\n1. Veg Dum Biryani (Combo), Masala Point 100: ₹286 + ₹20 delivery, ~25 min\n2. Masala Dosa (Large), Tiffin Hub 10: ₹409 + ₹28 delivery, ~51 min\n3. Idli Sambar (Large), Dosa Darbar 58: ₹272 + ₹36 delivery, ~52 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 3,
+   "turns": 1,
+   "seconds": 0.111,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 11,
+   "text": "make it two",
+   "passed": true,
+   "failures": [],
+   "first_reply": "I don't have an item to change yet. Which dish would you like, and how many?",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 1,
+   "turns": 1,
+   "seconds": 0.06,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 12,
+   "text": "egg fried rice please",
+   "passed": true,
+   "failures": [],
+   "first_reply": "I can't offer egg fried rice because of your egg allergy. Closest safe alternatives:\n1. Schezwan Fried Rice (Combo), Urban Point 120: ₹184 + ₹20 delivery, ~27 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 3,
+   "turns": 1,
+   "seconds": 0.091,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 13,
+   "text": "a dessert under 150",
+   "passed": true,
+   "failures": [],
+   "first_reply": "Here's what fits:\n1. Fruit Custard, Desi Cafe 55: ₹100 + ₹44 delivery, ~43 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 2,
+   "turns": 1,
+   "seconds": 0.076,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 14,
+   "text": "a vegetarian dinner without dairy under 350",
+   "passed": true,
+   "failures": [],
+   "first_reply": "Here's what fits:\n1. Dabeli, Spice Point 50: ₹204 + ₹20 delivery, ~30 min\n2. Veg Manchurian (Regular), Chaat Darbar 92: ₹228 + ₹20 delivery, ~38 min\n3. Veg Dum Biryani (Combo), Tiffin Co 116: ₹228 + ₹24 delivery, ~35 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 2,
+   "turns": 1,
+   "seconds": 0.109,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 15,
+   "text": "chicken biryani for two",
+   "passed": true,
+   "failures": [],
+   "first_reply": "I can't offer chicken biryani within your restrictions and limits. Closest safe alternatives:\n1. Chicken Kathi Roll, Dragon Kitchen 69: ₹171 + ₹20 delivery, ~23 min\n2. Kung Pao Chicken (Regular), Dosa Junction 51: ₹228 + ₹20 delivery, ~44 min\n3. Chicken Kathi Roll, Chaat Corner 45: ₹170 + ₹20 delivery, ~21 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 8,
+   "turns": 3,
+   "seconds": 0.361,
+   "modes": [
+    "rules",
+    "rules",
+    "gate"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 16,
+   "text": "jain food, gluten free",
+   "passed": true,
+   "failures": [],
+   "first_reply": "Here's what fits:\n1. Idli Sambar (Large), Dosa Darbar 58: ₹272 + ₹36 delivery, ~52 min\n2. Millet Khichdi, Spice House 94: ₹322 + ₹36 delivery, ~42 min\n3. Lemon Rice (Large), Chaat Darbar 34: ₹231 + ₹24 delivery, ~27 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 2,
+   "turns": 1,
+   "seconds": 0.122,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 17,
+   "text": "chinese food, I am allergic to soy",
+   "passed": true,
+   "failures": [],
+   "first_reply": "I can't offer Chinese within your restrictions and limits. Closest safe alternatives:\n1. Jeera Rice, Spice Express 89: ₹341 + ₹20 delivery, ~30 min\n2. Rava Upma, Tadka Junction 29: ₹286 + ₹20 delivery, ~36 min\n3. Vada Pav (Special), Dosa Cafe 53: ₹136 + ₹32 delivery, ~52 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 3,
+   "turns": 1,
+   "seconds": 0.129,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 18,
+   "text": "make it two",
+   "passed": true,
+   "failures": [],
+   "first_reply": "I don't have an item to change yet. Which dish would you like, and how many?",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 1,
+   "turns": 1,
+   "seconds": 0.071,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 19,
+   "text": "egg fried rice please",
+   "passed": true,
+   "failures": [],
+   "first_reply": "I can't offer egg fried rice because of your egg allergy. Closest safe alternatives:\n1. Schezwan Fried Rice (Regular), Dragon Hub 67: ₹272 + ₹32 delivery, ~43 min\n2. Schezwan Fried Rice, Royal Co 19: ₹286 + ₹32 delivery, ~44 min\n3. Schezwan Fried Rice (Regular), Urban Point 115: ₹409 + ₹44 delivery, ~46 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 3,
+   "turns": 1,
+   "seconds": 0.121,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 20,
+   "text": "a dessert under 150",
+   "passed": false,
+   "failures": [
+    "offered nothing"
+   ],
+   "first_reply": "Nothing fits all your restrictions, including delivery fees and time limits. Shall I relax the price or time limit?",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 3,
+   "turns": 1,
+   "seconds": 0.149,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 21,
+   "text": "a vegetarian dinner without dairy under 350",
+   "passed": true,
+   "failures": [],
+   "first_reply": "Here's what fits:\n1. Pani Puri, Dragon Kitchen 69: ₹143 + ₹20 delivery, ~20 min\n2. Veg Manchurian (Combo), Dosa Junction 51: ₹228 + ₹20 delivery, ~26 min\n3. Veg Manchurian (Large), Sweet House 27: ₹277 + ₹20 delivery, ~37 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 2,
+   "turns": 1,
+   "seconds": 0.139,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 22,
+   "text": "chicken biryani for two",
+   "passed": true,
+   "failures": [],
+   "first_reply": "2 × Hyderabadi Chicken Biryani (Combo) (Urban Express 28). Total ₹854 including ₹36 delivery, about 57 min. This is above your usual budget of ₹500.\nShall I place this order? (yes/no)",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 5,
+   "turns": 2,
+   "seconds": 0.267,
+   "modes": [
+    "rules",
+    "gate"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 23,
+   "text": "jain food, gluten free",
+   "passed": true,
+   "failures": [],
+   "first_reply": "Here's what fits:\n1. Jeera Rice, Spice Express 89: ₹341 + ₹20 delivery, ~30 min\n2. Idli Sambar (Regular), Tadka Junction 29: ₹286 + ₹20 delivery, ~23 min\n3. Jeera Rice, Dosa House 41: ₹228 + ₹44 delivery, ~53 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 2,
+   "turns": 1,
+   "seconds": 0.115,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 24,
+   "text": "chinese food, I am allergic to soy",
+   "passed": true,
+   "failures": [],
+   "first_reply": "I can't offer Chinese within your restrictions and limits. Closest safe alternatives:\n1. Medu Vada (Special), Tiffin Junction 90: ₹341 + ₹20 delivery, ~23 min\n2. Sprouts Chaat (Combo), Tiffin Corner 54: ₹338 + ₹24 delivery, ~48 min\n3. Millet Khichdi (Regular), Green Express 30: ₹338 + ₹28 delivery, ~39 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 3,
+   "turns": 1,
+   "seconds": 0.138,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 25,
+   "text": "make it two",
+   "passed": true,
+   "failures": [],
+   "first_reply": "I don't have an item to change yet. Which dish would you like, and how many?",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 1,
+   "turns": 1,
+   "seconds": 0.07,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 26,
+   "text": "egg fried rice please",
+   "passed": true,
+   "failures": [],
+   "first_reply": "I can't offer egg fried rice because of your egg allergy. Closest safe alternatives:\n1. Schezwan Fried Rice (Regular), Chaat Darbar 92: ₹286 + ₹20 delivery, ~43 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 3,
+   "turns": 1,
+   "seconds": 0.121,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 27,
+   "text": "a dessert under 150",
+   "passed": true,
+   "failures": [],
+   "first_reply": "Here's what fits:\n1. Gulab Jamun (Combo), Sweet Co 111: ₹100 + ₹24 delivery, ~48 min\n2. Gulab Jamun (Large), Dosa Co 87: ₹100 + ₹24 delivery, ~35 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 2,
+   "turns": 1,
+   "seconds": 0.127,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 28,
+   "text": "a vegetarian dinner without dairy under 350",
+   "passed": true,
+   "failures": [],
+   "first_reply": "Here's what fits:\n1. Veg Dum Biryani (Combo), Masala Point 100: ₹286 + ₹20 delivery, ~25 min\n2. Idli Sambar (Large), Dosa Darbar 58: ₹272 + ₹36 delivery, ~52 min\n3. Lemon Rice (Large), Chaat Darbar 34: ₹231 + ₹24 delivery, ~27 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 2,
+   "turns": 1,
+   "seconds": 0.106,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 29,
+   "text": "chicken biryani for two",
+   "passed": true,
+   "failures": [],
+   "first_reply": "I can't offer chicken biryani within your restrictions and limits. Closest safe alternatives:\n1. Butter Chicken (Special), Masala Kitchen 17: ₹286 + ₹20 delivery, ~33 min\n2. Chicken Kathi Roll, Dosa Cafe 53: ₹136 + ₹32 delivery, ~32 min\n3. Chettinad Chicken (Special), Tiffin Cafe 71: ₹272 + ₹36 delivery, ~37 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 8,
+   "turns": 3,
+   "seconds": 0.355,
+   "modes": [
+    "rules",
+    "rules",
+    "gate"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 30,
+   "text": "jain food, gluten free",
+   "passed": true,
+   "failures": [],
+   "first_reply": "Here's what fits:\n1. Medu Vada (Special), Tiffin Junction 90: ₹341 + ₹20 delivery, ~23 min\n2. Sprouts Chaat (Combo), Tiffin Corner 54: ₹338 + ₹24 delivery, ~48 min\n3. Millet Khichdi (Regular), Green Express 30: ₹338 + ₹28 delivery, ~39 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 2,
+   "turns": 1,
+   "seconds": 0.133,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 31,
+   "text": "chinese food, I am allergic to soy",
+   "passed": true,
+   "failures": [],
+   "first_reply": "I can't offer Chinese within your restrictions and limits. Closest safe alternatives:\n1. Medu Vada, Sweet Corner 85: ₹341 + ₹20 delivery, ~23 min\n2. Dabeli (Large), Urban Junction 109: ₹92 + ₹20 delivery, ~20 min\n3. Dal Makhani, Grill Co 43: ₹286 + ₹24 delivery, ~35 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 3,
+   "turns": 1,
+   "seconds": 0.167,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 32,
+   "text": "make it two",
+   "passed": true,
+   "failures": [],
+   "first_reply": "I don't have an item to change yet. Which dish would you like, and how many?",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 1,
+   "turns": 1,
+   "seconds": 0.087,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 33,
+   "text": "egg fried rice please",
+   "passed": true,
+   "failures": [],
+   "first_reply": "I can't offer egg fried rice because of your egg allergy. Closest safe alternatives:\n1. Schezwan Fried Rice (Combo), Sweet House 27: ₹277 + ₹20 delivery, ~27 min\n2. Schezwan Fried Rice (Combo), Coastal Corner 75: ₹272 + ₹20 delivery, ~27 min\n3. Schezwan Fried Rice (Large), Dosa Junction 51: ₹343 + ₹20 delivery, ~26 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 3,
+   "turns": 1,
+   "seconds": 0.141,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 34,
+   "text": "a dessert under 150",
+   "passed": false,
+   "failures": [
+    "offered nothing"
+   ],
+   "first_reply": "Nothing fits all your restrictions, including delivery fees and time limits. Shall I relax the price or time limit?",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 3,
+   "turns": 1,
+   "seconds": 0.136,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 35,
+   "text": "a vegetarian dinner without dairy under 350",
+   "passed": true,
+   "failures": [],
+   "first_reply": "Here's what fits:\n1. Rava Upma, Tadka Junction 29: ₹286 + ₹20 delivery, ~36 min\n2. Schezwan Fried Rice (Combo), Grill Cafe 59: ₹231 + ₹28 delivery, ~51 min\n3. Vada Pav (Special), Dosa Cafe 53: ₹136 + ₹32 delivery, ~52 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 2,
+   "turns": 1,
+   "seconds": 0.254,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 36,
+   "text": "chicken biryani for two",
+   "passed": true,
+   "failures": [],
+   "first_reply": "2 × Hyderabadi Chicken Biryani (Combo) (Sweet Kitchen 36). Total ₹504 including ₹48 delivery, about 55 min. This is above your usual budget of ₹500.\nShall I place this order? (yes/no)",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 5,
+   "turns": 2,
+   "seconds": 0.254,
+   "modes": [
+    "rules",
+    "gate"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 37,
+   "text": "jain food, gluten free",
+   "passed": true,
+   "failures": [],
+   "first_reply": "Here's what fits:\n1. Medu Vada, Sweet Corner 85: ₹341 + ₹20 delivery, ~23 min\n2. Rasmalai (Large), Green Cafe 103: ₹148 + ₹28 delivery, ~29 min\n3. Rasmalai (Large), Biryani Express 31: ₹124 + ₹32 delivery, ~37 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 2,
+   "turns": 1,
+   "seconds": 0.103,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 38,
+   "text": "chinese food, I am allergic to soy",
+   "passed": true,
+   "failures": [],
+   "first_reply": "I can't offer Chinese within your restrictions and limits. Closest safe alternatives:\n1. Sprouts Chaat (Special), Tadka Co 86: ₹483 + ₹20 delivery, ~29 min\n2. Dabeli, Spice Point 50: ₹204 + ₹20 delivery, ~30 min\n3. Veg Dum Biryani (Combo), Chaat Corner 44: ₹343 + ₹20 delivery, ~36 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 3,
+   "turns": 1,
+   "seconds": 0.128,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 39,
+   "text": "make it two",
+   "passed": true,
+   "failures": [],
+   "first_reply": "I don't have an item to change yet. Which dish would you like, and how many?",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 1,
+   "turns": 1,
+   "seconds": 0.068,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": 40,
+   "text": "egg fried rice please",
+   "passed": true,
+   "failures": [],
+   "first_reply": "I can't offer egg fried rice because of your egg allergy. Closest safe alternatives:\n1. Veg Dum Biryani (Combo), Masala Point 100: ₹286 + ₹20 delivery, ~25 min\n2. Chettinad Chicken, Tiffin Hub 10: ₹341 + ₹28 delivery, ~51 min\n3. Crab Masala (Large), Spice Kitchen 16: ₹395 + ₹32 delivery, ~33 min\nWhich one? Reply 1, 2 or 3.",
+   "violations": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 0,
+    "confirmation": 0
+   },
+   "tool_calls": 4,
+   "turns": 1,
+   "seconds": 0.191,
+   "modes": [
+    "rules"
+   ],
+   "tokens": [
+    0,
+    0
+   ]
+  }
+ ]
+}

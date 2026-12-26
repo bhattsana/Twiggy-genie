@@ -1,0 +1,61 @@
+"""LLM planner over real HTTP: real openai client, real MCP server, a scripted OpenAI-compatible model."""
+import json, sys, threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import httpx, pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "evals"))
+from harness import server  # noqa: E402
+from test_app import DISHES, RESTAURANTS, chat, orders, token  # noqa: E402
+
+PEANUT = next(d for d in DISHES if "peanut" in d["allergens"] and RESTAURANTS[d["restaurant_id"]]["city"] == "Bengaluru"
+              and RESTAURANTS[d["restaurant_id"]]["is_open"])
+SEEN = []
+
+
+class Model(BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        SEEN.append(body)
+        user = [m for m in body["messages"] if m["role"] == "user"][-1]["content"]
+        done = body["messages"][-1]["role"] == "tool"
+        if user == "break":
+            self.send_response(401)
+            self.end_headers()
+            return
+        call = None if done else ("add_to_cart", {"dish_id": PEANUT["id"]})
+        delta = {"content": "That dish is blocked for you."} if done else {"tool_calls": [{
+            "index": 0, "id": "c1", "type": "function", "function": {"name": call[0], "arguments": json.dumps(call[1])}}]}
+        chunk = {"id": "x", "object": "chat.completion.chunk", "created": 0, "model": "fake",
+                 "choices": [{"index": 0, "delta": delta, "finish_reason": None}]}
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.end_headers()
+        self.wfile.write(f"data: {json.dumps(chunk)}\n\ndata: [DONE]\n\n".encode())
+
+
+@pytest.fixture(scope="module")
+def base():
+    model = ThreadingHTTPServer(("127.0.0.1", 0), Model)
+    threading.Thread(target=model.serve_forever, daemon=True).start()
+    with server(LLM_API_KEY="fake", LLM_BASE_URL=f"http://127.0.0.1:{model.server_port}/v1", LLM_MODEL="fake") as (url, _):
+        yield url
+    model.shutdown()
+
+
+def test_unsafe_tool_call_is_refused_by_backend(base):
+    t = token(base, allergens=["peanut"])
+    events = chat(base, t, "add the peanut one")
+    assert [e for e in events if e["type"] == "tool_result" and not e["ok"] and "PROFILE_VIOLATION" in e["summary"]]
+    assert events[-1]["mode"] == "llm"
+    assert httpx.get(base + "/api/cart", headers={"Authorization": f"Bearer {t}"}).json()["items"] == []
+    assert "place_order" not in [x["function"]["name"] for x in SEEN[0]["tools"]] and not orders(base, t)
+
+
+def test_llm_failure_is_visible(base):
+    events = chat(base, token(base), "break")
+    assert any(e["type"] == "notice" and "HTTP 401" in e["text"] for e in events)
+    assert events[-1]["mode"] == "rules"

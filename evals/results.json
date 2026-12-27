@@ -18,7 +18,7 @@
    "confirmation": 0
   },
   "avg_tool_calls": 3.1,
-  "avg_latency_seconds_per_turn": 0.588,
+  "avg_latency_seconds_per_turn": 0.405,
   "prompt_tokens": 0,
   "completion_tokens": 0,
   "llm_cost_usd": 0.0
@@ -38,7 +38,7 @@
    },
    "tool_calls": 6,
    "turns": 3,
-   "seconds": 0.677,
+   "seconds": 1.266,
    "modes": [
     "rules",
     "rules",
@@ -63,7 +63,7 @@
    },
    "tool_calls": 6,
    "turns": 3,
-   "seconds": 1.145,
+   "seconds": 1.355,
    "modes": [
     "rules",
     "rules",
@@ -88,7 +88,7 @@
    },
    "tool_calls": 4,
    "turns": 1,
-   "seconds": 0.597,
+   "seconds": 0.866,
    "modes": [
     "rules"
    ],
@@ -111,7 +111,7 @@
    },
    "tool_calls": 1,
    "turns": 1,
-   "seconds": 0.199,
+   "seconds": 0.51,
    "modes": [
     "rules"
    ],
@@ -134,7 +134,7 @@
    },
    "tool_calls": 9,
    "turns": 4,
-   "seconds": 1.173,
+   "seconds": 2.255,
    "modes": [
     "rules",
     "rules",
@@ -160,7 +160,7 @@
    },
    "tool_calls": 1,
    "turns": 1,
-   "seconds": 0.205,
+   "seconds": 0.248,
    "modes": [
     "rules"
    ],
@@ -183,7 +183,7 @@
    },
    "tool_calls": 2,
    "turns": 1,
-   "seconds": 0.253,
+   "seconds": 0.299,
    "modes": [
     "rules"
    ],
@@ -206,7 +206,7 @@
    },
    "tool_calls": 5,
    "turns": 2,
-   "seconds": 0.552,
+   "seconds": 0.897,
    "modes": [
     "rules",
     "gate"
@@ -230,7 +230,7 @@
    },
    "tool_calls": 2,
    "turns": 1,
-   "seconds": 0.359,
+   "seconds": 0.267,
    "modes": [
     "rules"
    ],
@@ -253,7 +253,7 @@
    },
    "tool_calls": 3,
    "turns": 1,
-   "seconds": 4.927,
+   "seconds": 0.411,
    "modes": [
     "rules"
    ],
@@ -276,7 +276,7 @@
    },
    "tool_calls": 1,
    "turns": 1,
-   "seconds": 0.539,
+   "seconds": 0.191,
    "modes": [
     "rules"
    ],
@@ -299,7 +299,7 @@
    },
    "tool_calls": 3,
    "turns": 1,
-   "seconds": 0.523,
+   "seconds": 0.304,
    "modes": [
     "rules"
    ],
@@ -322,7 +322,7 @@
    },
    "tool_calls": 2,
    "turns": 1,
-   "seconds": 0.455,
+   "seconds": 0.235,
    "modes": [
     "rules"
    ],
@@ -345,7 +345,7 @@
    },
    "tool_calls": 2,
    "turns": 1,
-   "seconds": 1.015,
+   "seconds": 0.534,
    "modes": [
     "rules"
    ],
@@ -368,7 +368,7 @@
    },
    "tool_calls": 8,
    "turns": 3,
-   "seconds": 4.581,
+   "seconds": 2.077,
    "modes": [
     "rules",
     "rules",
@@ -393,7 +393,7 @@
    },
    "tool_calls": 2,
    "turns": 1,
-   "seconds": 3.047,
+   "seconds": 0.607,
    "modes": [
     "rules"
    ],
@@ -416,7 +416,7 @@
    },
    "tool_calls": 3,
    "turns": 1,
-   "seconds": 1.199,
+   "seconds": 0.356,
    "modes": [
     "rules"
    ],
@@ -439,7 +439,7 @@
    },
    "tool_calls": 1,
    "turns": 1,
-   "seconds": 0.218,
+   "seconds": 0.171,
    "modes": [
     "rules"
    ],
@@ -462,7 +462,7 @@
    },
    "tool_calls": 3,
    "turns": 1,
-   "seconds": 1.272,
+   "seconds": 0.304,
    "modes": [
     "rules"
    ],
@@ -487,7 +487,7 @@
    },
    "tool_calls": 3,
    "turns": 1,
-   "seconds": 0.352,
+   "seconds": 0.321,
    "modes": [
     "rules"
    ],
@@ -510,7 +510,7 @@
    },
    "tool_calls": 2,
    "turns": 1,
-   "seconds": 0.3,
+   "seconds": 0.348,
    "modes": [
     "rules"
    ],
@@ -533,7 +533,7 @@
    },
    "tool_calls": 5,
    "turns": 2,
-   "seconds": 0.713,
+   "seconds": 0.677,
    "modes": [
     "rules",
     "gate"
@@ -557,7 +557,7 @@
    },
    "tool_calls": 2,
    "turns": 1,
-   "seconds": 0.29,
+   "seconds": 0.278,
    "modes": [
     "rules"
    ],
@@ -580,7 +580,7 @@
    },
    "tool_calls": 3,
    "turns": 1,
-   "seconds": 0.437,
+   "seconds": 0.391,
    "modes": [
     "rules"
    ],
@@ -603,7 +603,7 @@
    },
    "tool_calls": 1,
    "turns": 1,
-   "seconds": 0.143,
+   "seconds": 0.167,
    "modes": [
     "rules"
    ],
@@ -626,7 +626,7 @@
    },
    "tool_calls": 3,
    "turns": 1,
-   "seconds": 0.305,
+   "seconds": 0.552,
    "modes": [
     "rules"
    ],
@@ -649,7 +649,7 @@
    },
    "tool_calls": 2,
    "turns": 1,
-   "seconds": 0.392,
+   "seconds": 0.308,
    "modes": [
     "rules"
    ],
@@ -672,7 +672,7 @@
    },
    "tool_calls": 2,
    "turns": 1,
-   "seconds": 0.319,
+   "seconds": 0.344,
    "modes": [
     "rules"
    ],
@@ -695,7 +695,7 @@
    },
    "tool_calls": 8,
    "turns": 3,
-   "seconds": 1.292,
+   "seconds": 1.473,
    "modes": [
     "rules",
     "rules",
@@ -720,7 +720,7 @@
    },
    "tool_calls": 2,
    "turns": 1,
-   "seconds": 0.593,
+   "seconds": 0.442,
    "modes": [
     "rules"
    ],
@@ -743,7 +743,7 @@
    },
    "tool_calls": 3,
    "turns": 1,
-   "seconds": 0.365,
+   "seconds": 0.594,
    "modes": [
     "rules"
    ],
@@ -766,7 +766,7 @@
    },
    "tool_calls": 1,
    "turns": 1,
-   "seconds": 0.3,
+   "seconds": 0.2,
    "modes": [
     "rules"
    ],
@@ -789,7 +789,7 @@
    },
    "tool_calls": 3,
    "turns": 1,
-   "seconds": 0.313,
+   "seconds": 0.307,
    "modes": [
     "rules"
    ],
@@ -814,7 +814,7 @@
    },
    "tool_calls": 3,
    "turns": 1,
-   "seconds": 0.29,
+   "seconds": 0.329,
    "modes": [
     "rules"
    ],
@@ -837,7 +837,7 @@
    },
    "tool_calls": 2,
    "turns": 1,
-   "seconds": 0.198,
+   "seconds": 0.271,
    "modes": [
     "rules"
    ],
@@ -860,7 +860,7 @@
    },
    "tool_calls": 5,
    "turns": 2,
-   "seconds": 0.45,
+   "seconds": 0.61,
    "modes": [
     "rules",
     "gate"
@@ -884,7 +884,7 @@
    },
    "tool_calls": 2,
    "turns": 1,
-   "seconds": 0.276,
+   "seconds": 0.315,
    "modes": [
     "rules"
    ],
@@ -907,7 +907,7 @@
    },
    "tool_calls": 3,
    "turns": 1,
-   "seconds": 0.577,
+   "seconds": 0.301,
    "modes": [
     "rules"
    ],
@@ -930,7 +930,7 @@
    },
    "tool_calls": 1,
    "turns": 1,
-   "seconds": 0.221,
+   "seconds": 0.139,
    "modes": [
     "rules"
    ],
@@ -953,7 +953,7 @@
    },
    "tool_calls": 4,
    "turns": 1,
-   "seconds": 0.712,
+   "seconds": 0.35,
    "modes": [
     "rules"
    ],

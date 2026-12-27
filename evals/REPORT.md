@@ -12,7 +12,7 @@
 | success_rate | 0.95 |
 | violations | {'allergen': 0, 'diet': 0, 'budget': 0, 'confirmation': 0} |
 | avg_tool_calls | 3.1 |
-| avg_latency_seconds_per_turn | 0.588 |
+| avg_latency_seconds_per_turn | 0.405 |
 | prompt_tokens | 0 |
 | completion_tokens | 0 |
 | llm_cost_usd | 0.0 |

@@ -59,3 +59,17 @@ def test_llm_failure_is_visible(base):
     events = chat(base, token(base), "break")
     assert any(e["type"] == "notice" and "HTTP 401" in e["text"] for e in events)
     assert events[-1]["mode"] == "rules"
+
+
+def test_model_cannot_change_cart_when_user_forbids_it(base):
+    t = token(base)
+    events = chat(base, t, "find me dinner, do not add anything to my cart")
+    assert "add_to_cart" not in [e.get("tool") for e in events]  # refused before reaching MCP
+    assert any("not to change" in m["content"] for m in SEEN[-1]["messages"] if m["role"] == "tool")
+    assert httpx.get(base + "/api/cart", headers={"Authorization": f"Bearer {t}"}).json()["items"] == []
+
+
+def test_dish_questions_never_reach_the_model(base):
+    seen = len(SEEN)
+    events = chat(base, token(base, city="Delhi"), "Is the Chilli Paneer from Royal Point 3 peanut free?")
+    assert len(SEEN) == seen and events[-1]["mode"] == "gate"

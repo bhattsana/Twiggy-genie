@@ -22,7 +22,7 @@ Environment variables are listed in `.env.example`. Set them in the shell or hos
 
 ## Tests and evaluation
 ```bash
-cd backend && python -m pytest -q          # 20 tests
+cd backend && python -m pytest -q          # 41 tests
 # optional: set TEST_DATABASE_URL to an empty Postgres database to run the concurrency test against it
 cd .. && python evals/run_evals.py
 python evals/conversations.py   # 20 multi-turn conversations
@@ -96,6 +96,7 @@ Import the repo, set Root Directory to `frontend`, add `VITE_API_URL=https://<re
 | Docker image, public deployment | **Not yet built or deployed** |
 
 ## Known limits
+- Dish questions are detected by phrasing and answered from listed allergens and price only. The dataset has no ingredient list, oils, cross-contamination or portion size. Unusual wording may not be recognised.
 - The server can prove a preview preceded an order, but not that a human saw it when an external MCP client is driving. Genie enforces the human "yes" in code.
 - An allergy the dataset does not track (e.g. sesame) is warned about in chat but not stored in the profile; a new chat forgets it.
 - No rate limiting. `/api/eval/token` is open because the challenge contract requires it.

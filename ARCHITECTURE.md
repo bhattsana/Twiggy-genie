@@ -36,6 +36,9 @@ A cart is the set of a user's rows: there is no cart id to steal. Schema is crea
 
 **Order status:** computed from elapsed time when read, so no worker process and restarts are harmless. History is persisted on read.
 
+## Dish questions
+Before either planner, `inquiry.py` detects questions about a dish. The answer is built from data by code (never by the model), and cart, preview and cancel tools are blocked for that turn and whenever the user says not to change the cart. A hidden (profile-blocked) dish is read directly from the catalogue so the reason can be explained.
+
 ## Concurrency
 Database work reached from async code (MCP tools, token checks, agent state, SSE reads) runs in worker threads. Run on the event loop, one lock or connection-pool wait froze every request on Postgres. `tests/test_concurrency.py` guards this.
 

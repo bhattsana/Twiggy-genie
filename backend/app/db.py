@@ -1,6 +1,7 @@
 import json, os, time
 from pathlib import Path
 from sqlalchemy import JSON, ForeignKey, create_engine, func, select
+from sqlalchemy import inspect
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 URL = os.getenv("DATABASE_URL") or "sqlite:///./twiggy.db"
@@ -27,6 +28,7 @@ class User(Base):
     city: Mapped[str]
     diet: Mapped[str]
     allergens: Mapped[list] = mapped_column(JSON, default=list)
+    unknown_allergens: Mapped[list] = mapped_column(JSON, default=list)
     budget: Mapped[int] = mapped_column(default=500)
     address: Mapped[str] = mapped_column(default="")
     lat: Mapped[float | None]
@@ -112,9 +114,42 @@ class Conversation(Base):
     messages: Mapped[list] = mapped_column(JSON, default=list)
 
 
+class SharedCart(Base):
+    __tablename__ = "shared_carts"
+    id: Mapped[str] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    invite_hash: Mapped[str] = mapped_column(unique=True)
+    status: Mapped[str] = mapped_column(default="OPEN")
+    created_at: Mapped[float] = mapped_column(default=time.time)
+
+
+class SharedCartMember(Base):
+    __tablename__ = "shared_cart_members"
+    cart_id: Mapped[str] = mapped_column(ForeignKey("shared_carts.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+
+
+class SharedCartItem(Base):
+    __tablename__ = "shared_cart_items"
+    cart_id: Mapped[str] = mapped_column(ForeignKey("shared_carts.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    dish_id: Mapped[str] = mapped_column(ForeignKey("dishes.id"), primary_key=True)
+    quantity: Mapped[int]
+
+
 def init_db():
     """Create tables and seed the catalogue once. Dataset ids are kept as they are."""
     Base.metadata.create_all(engine)
+    # Lightweight migration for databases created before unknown-allergy protection existed.
+    with engine.begin() as conn:
+        if URL.startswith("sqlite"):
+            columns = {row[1] for row in conn.exec_driver_sql("pragma table_info(users)").all()}
+            if "unknown_allergens" not in columns:
+                conn.exec_driver_sql("alter table users add column unknown_allergens JSON")
+        elif engine.dialect.name == "postgresql":
+            columns = {column["name"] for column in inspect(conn).get_columns("users")}
+            if "unknown_allergens" not in columns:
+                conn.exec_driver_sql("alter table users add column unknown_allergens JSON")
     data = Path(__file__).resolve().parents[1] / "data"
     with Session.begin() as db:
         if not db.scalar(select(func.count()).select_from(Restaurant)):

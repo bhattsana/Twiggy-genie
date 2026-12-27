@@ -23,12 +23,16 @@ export default function CartPanel({ cart, setCart }: { cart: Cart | null; setCar
   })
   const review = (confirm_large = false) => act(async () => setPreview(await api<Preview>('/api/orders/preview', 'POST', { confirm_large })))
   const place = () => act(async () => {
-    const order = await api<{ order_id: string }>('/api/orders/place', 'POST', { confirmation_id: preview!.confirmation_id })
+    const order = await api<{ order_id: string }>('/api/orders/place', 'POST', {
+      confirmation_id: preview!.confirmation_id,
+      explicit_confirmation: true
+    })
     setPreview(null); setNote(`Order ${order.order_id} placed. Track it under Orders.`); setCart(await api<Cart>('/api/cart'))
   })
   return <aside id="cart" className="card h-fit" aria-label="Your cart">
     <h2 className="text-xl">Your cart</h2>
-    {!cart?.items.length ? <p className="mt-2 text-sm text-forest/70">Empty. Ask Genie for something, or add from a menu.</p> : <>
+    {cart === null ? <p role="status" className="mt-2 text-sm text-forest/70">Loading your cart…</p>
+      : !cart.items.length ? <p className="mt-2 text-sm text-forest/70">Empty. Ask Genie for something, or add from a menu.</p> : <>
       {cart.items.map(i => <div key={i.dish_id} className="mt-3 text-sm">
         <div className="flex justify-between gap-2 font-bold"><span>{i.name}</span><span>₹{i.line_total}</span></div>
         <div className="text-forest/70">{i.restaurant}, ₹{i.unit_price} each</div>

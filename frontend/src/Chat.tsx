@@ -5,8 +5,55 @@ import CartPanel, { Summary } from './Cart'
 
 type Trace = { tool: string; input: unknown; ok?: boolean; summary?: string }
 type Msg = { role: 'user' | 'assistant'; content: string; trace?: Trace[]; options?: Dish[]; preview?: Preview }
+type RecognitionResultEvent = { results: ArrayLike<ArrayLike<{ transcript: string }>> }
+type RecognitionErrorEvent = { error: string }
+type VoiceState = 'idle' | 'starting' | 'listening'
+type SpeechRecognitionLike = {
+  lang: string
+  onresult: ((event: RecognitionResultEvent) => void) | null
+  onerror: ((event: RecognitionErrorEvent) => void) | null
+  onstart: (() => void) | null
+  onend: (() => void) | null
+  start: () => void
+  abort: () => void
+}
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike
+type SpeechWindow = Window & {
+  SpeechRecognition?: SpeechRecognitionConstructor
+  webkitSpeechRecognition?: SpeechRecognitionConstructor
+}
 const IDEAS = ['Something spicy under ₹300', 'Vegetarian dinner without dairy under 350', 'Chicken biryani for two', 'Kuch teekha chahiye 300 ke andar']
-const Speech = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition
+
+function speechRecognitionConstructor() {
+  const voiceWindow = window as SpeechWindow
+  return voiceWindow.SpeechRecognition ?? voiceWindow.webkitSpeechRecognition
+}
+
+function canReadAloud() {
+  return typeof window !== 'undefined' && typeof window.speechSynthesis?.speak === 'function'
+    && typeof window.speechSynthesis.cancel === 'function'
+    && typeof SpeechSynthesisUtterance !== 'undefined'
+}
+
+function recognitionErrorMessage(error: string) {
+  const messages: Record<string, string> = {
+    'not-allowed': 'Microphone access was denied. Allow microphone access for this site in browser settings, then try again or type your request.',
+    'service-not-allowed': 'Speech recognition is blocked by this browser. Type your request instead.',
+    'audio-capture': 'No microphone was found. Check your device or type your request.',
+    'no-speech': 'No speech was detected. Try again or type your request.',
+    network: 'The browser speech service could not connect. Check your internet connection or network restrictions, or type your request instead.',
+  }
+  return messages[error] ?? 'Voice input failed. You can type your request instead.'
+}
+
+function recognitionStartErrorMessage(error: unknown) {
+  const name = error instanceof Error ? error.name : ''
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    return 'Microphone access was denied or blocked. Allow access for this site in browser settings, then try again or type your request.'
+  }
+  if (name === 'NotFoundError') return 'No microphone was found. Check your device or type your request.'
+  return 'Voice input could not start. Check microphone permission or type your request.'
+}
 
 export default function Chat() {
   const [messages, setMessages] = useState<Msg[]>([])
@@ -14,15 +61,50 @@ export default function Chat() {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [speak, setSpeak] = useState(false)
+  const [voiceLanguage, setVoiceLanguage] = useState<'en-IN' | 'hi-IN'>('en-IN')
+  const [voiceState, setVoiceState] = useState<VoiceState>('idle')
+  const [micPermission, setMicPermission] = useState<PermissionState | 'unknown'>('unknown')
+  const [permissionCheckFailed, setPermissionCheckFailed] = useState(false)
   const [error, setError] = useState('')
   const end = useRef<HTMLDivElement>(null)
   const watcher = useRef(new AbortController())
+  const recognition = useRef<SpeechRecognitionLike | null>(null)
 
   useEffect(() => {
     watcher.current = new AbortController()
     api<Msg[]>('/api/chat/history').then(setMessages).catch(e => setError(e.message))
     api<Cart>('/api/cart').then(setCart).catch(e => setError(e.message))
-    return () => watcher.current.abort()
+    return () => {
+      watcher.current.abort()
+      const activeRecognition = recognition.current
+      recognition.current = null
+      if (activeRecognition) {
+        activeRecognition.onend = null
+        activeRecognition.onerror = null
+        activeRecognition.abort()
+      }
+      if (canReadAloud()) window.speechSynthesis.cancel()
+    }
+  }, [])
+  useEffect(() => {
+    if (!speechRecognitionConstructor() || !window.isSecureContext || !navigator.permissions?.query) return
+    let active = true
+    let permissionStatus: PermissionStatus | null = null
+    const updatePermission = () => {
+      if (active && permissionStatus) setMicPermission(permissionStatus.state)
+    }
+    navigator.permissions.query({ name: 'microphone' }).then(status => {
+      if (!active) return
+      permissionStatus = status
+      setMicPermission(status.state)
+      status.addEventListener('change', updatePermission)
+    }).catch(() => {
+      if (active) setPermissionCheckFailed(true)
+    })
+    return () => {
+      active = false
+      permissionStatus?.removeEventListener('change', updatePermission)
+    }
   }, [])
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [messages])
 
@@ -47,26 +129,83 @@ export default function Chat() {
         if (e.type === 'error' || e.type === 'notice') setError(e.text)
       }, { message })
       setCart(await api<Cart>('/api/cart'))
-      if (speak) speechSynthesis.speak(new SpeechSynthesisUtterance(spoken.replace(/₹/g, 'rupees ')))
+      if (speak && canReadAloud()) {
+        try {
+          const utterance = new SpeechSynthesisUtterance(spoken.replace(/₹/g, 'rupees '))
+          utterance.onerror = () => setError('Could not read the reply aloud. The text remains available above.')
+          window.speechSynthesis.speak(utterance)
+        } catch {
+          setError('Could not read the reply aloud. The text remains available above.')
+        }
+      }
       if (placed) follow(placed)
     } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
   }
 
   function listen() {
-    const rec = new Speech()
-    rec.lang = 'en-IN'
-    rec.onresult = (e: any) => setText(e.results[0][0].transcript)  // shown for review, never auto-sent
-    rec.onerror = () => setError('Could not hear you. Check microphone permission.')
-    rec.start()
+    if (recognition.current) {
+      const activeRecognition = recognition.current
+      recognition.current = null
+      activeRecognition.onend = null
+      activeRecognition.onerror = null
+      activeRecognition.abort()
+      setVoiceState('idle')
+      return
+    }
+    const Recognition = speechRecognitionConstructor()
+    if (!Recognition) {
+      setError('Voice input is not supported in this browser. Type your request instead.')
+      return
+    }
+    if (!window.isSecureContext) {
+      setError('Voice input requires a secure connection (HTTPS or localhost). Type your request instead.')
+      return
+    }
+    if (micPermission === 'denied') {
+      setError('Microphone access is blocked for this site. Allow it in browser settings, then try again or type your request.')
+      return
+    }
+    try {
+      const rec = new Recognition()
+      recognition.current = rec
+      rec.lang = voiceLanguage
+      rec.onstart = () => {
+        setError('')
+        setVoiceState('listening')
+      }
+      rec.onresult = event => {
+        const transcript = event.results[0]?.[0]?.transcript
+        if (transcript) setText(transcript)
+      }
+      rec.onerror = event => {
+        if (recognition.current === rec) recognition.current = null
+        setVoiceState('idle')
+        if (event.error !== 'aborted') setError(recognitionErrorMessage(event.error))
+      }
+      rec.onend = () => {
+        if (recognition.current === rec) recognition.current = null
+        setVoiceState('idle')
+      }
+      setError('')
+      setVoiceState('starting')
+      rec.start()
+    } catch (startError) {
+      recognition.current = null
+      setVoiceState('idle')
+      setError(recognitionStartErrorMessage(startError))
+    }
   }
 
+  const Recognition = speechRecognitionConstructor()
+  const secureContext = typeof window !== 'undefined' && window.isSecureContext
   const last = messages.length - 1
   return <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
     <section className="card flex min-h-[70vh] flex-col">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl">Ask Genie</h1>
         <div className="flex gap-2">
-          <button className="btn-soft" aria-label="Read replies aloud" aria-pressed={speak} onClick={() => { speechSynthesis.cancel(); setSpeak(!speak) }}>{speak ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>
+          <button className="btn-soft" aria-label="Read replies aloud" aria-pressed={speak} disabled={!canReadAloud()}
+            onClick={() => { window.speechSynthesis.cancel(); setSpeak(!speak) }}>{speak ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>
           <button className="btn-soft" disabled={busy} onClick={() => api('/api/chat/history', 'DELETE').then(() => setMessages([]))}>New chat</button>
         </div>
       </div>
@@ -99,9 +238,32 @@ export default function Chat() {
         <div ref={end} />
       </div>
       {error && <p role="alert" className="mb-2 text-sm text-clay">{error}</p>}
+      {voiceState !== 'idle' && <p role="status" className="mb-2 text-sm text-forest/70">
+        {voiceState === 'starting' ? 'Starting voice input…' : 'Listening… Speak now. You can still type.'}
+      </p>}
+      {Recognition && micPermission === 'denied' && <p role="status" className="mb-2 text-xs text-forest/70">
+        Microphone permission is blocked for this site. Allow it in browser settings or type your request.
+      </p>}
+      {Recognition && permissionCheckFailed && <p role="status" className="mb-2 text-xs text-forest/70">
+        Microphone permission could not be checked. Your browser may ask when voice input starts; typing is always available.
+      </p>}
+      {(!Recognition || !secureContext || !canReadAloud()) && <p className="mb-2 text-xs text-forest/70">
+        {!Recognition && 'Voice input is unavailable; type your request. '}
+        {Recognition && !secureContext && 'Voice input requires HTTPS or localhost; type your request. '}
+        {!canReadAloud() && 'Read-aloud is unavailable; replies remain visible here.'}
+      </p>}
+      {Recognition && secureContext && <label className="mb-2 flex items-center gap-2 text-sm">
+        <span>Voice language</span>
+        <select className="field max-w-56" aria-label="Voice input language" value={voiceLanguage}
+          onChange={e => setVoiceLanguage(e.target.value === 'hi-IN' ? 'hi-IN' : 'en-IN')}>
+          <option value="en-IN">English (India)</option>
+          <option value="hi-IN">Hindi (India; Hinglish may vary)</option>
+        </select>
+      </label>}
       <form className="flex gap-2" onSubmit={e => { e.preventDefault(); send(text) }}>
         <input className="field" value={text} onChange={e => setText(e.target.value)} placeholder="Say what you feel like eating" aria-label="Message" />
-        {Speech && <button type="button" className="btn-soft" aria-label="Speak your order" onClick={listen}><Mic size={18} /></button>}
+        <button type="button" className="btn-soft" aria-label={voiceState === 'idle' ? 'Speak your order' : 'Stop listening'}
+          aria-pressed={voiceState === 'listening'} disabled={!Recognition || !secureContext || busy} onClick={listen}><Mic size={18} /></button>
         <button className="btn" disabled={busy}>Send</button>
       </form>
     </section>

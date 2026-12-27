@@ -13,7 +13,9 @@ async def hammer(base):
         h = {"Authorization": f"Bearer {token}"}
         await c.post("/api/cart/items", headers=h, json={"dish_id": "D0001"})
         cid = (await c.post("/api/orders/preview", headers=h, json={})).json()["confirmation_id"]
-        oid = (await c.post("/api/orders/place", headers=h, json={"confirmation_id": cid})).json()["order_id"]
+        oid = (await c.post("/api/orders/place", headers=h, json={
+            "confirmation_id": cid, "explicit_confirmation": True
+        })).json()["order_id"]
         mcp = {**h, "Accept": "application/json, text/event-stream"}
         call = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                 "params": {"name": "track_order", "arguments": {"order_id": oid}}}

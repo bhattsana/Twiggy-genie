@@ -49,6 +49,22 @@ class PreviewIn(BaseModel):
 
 class PlaceIn(BaseModel):
     confirmation_id: str
+    explicit_confirmation: Literal[True]
+
+
+class CancelIn(BaseModel):
+    confirmation_id: str
+    explicit_confirmation: Literal[True]
+
+
+class SharedCartJoin(BaseModel):
+    invite_code: str = Field(min_length=20, max_length=200)
+
+
+class SharedCartItemIn(BaseModel):
+    dish_id: str = Field(min_length=1, max_length=100)
+    quantity: int = Field(1, ge=0, le=50)
+    mode: Literal["add", "set"] = "add"
 
 
 class ChatIn(BaseModel):
@@ -56,7 +72,8 @@ class ChatIn(BaseModel):
 
 
 def public(u: User) -> dict:
-    return {k: getattr(u, k) for k in ("id", "email", "city", "diet", "allergens", "budget", "address", "lat", "lng")}
+    return {k: getattr(u, k) for k in ("id", "email", "city", "diet", "allergens", "unknown_allergens",
+                                       "budget", "address", "lat", "lng")}
 
 
 def create_app() -> FastAPI:
@@ -87,9 +104,8 @@ def create_app() -> FastAPI:
         return JSONResponse({"error": e.code, "detail": e.message}, e.status)
 
     def db_session():
-        with Session() as db:
+        with Session.begin() as db:
             yield db
-            db.commit()
 
     def current_user(authorization: str | None = Header(None), db=Depends(db_session, scope="function")):
         uid = user_id_from_header(authorization)
@@ -145,6 +161,7 @@ def create_app() -> FastAPI:
     @app.put("/api/profile")
     def update_profile(body: Profile, auth=Auth):
         db, user = auth
+        user = service.lock_user(db, user.id, user)
         data = body.model_dump()
         data["allergens"] = service.normalise_allergens(data["allergens"])
         if data["city"] != user.city:
@@ -154,12 +171,39 @@ def create_app() -> FastAPI:
         service.revoke(db, user.id, "order", "large_challenge")
         return public(user)
 
+    @app.post("/api/group-carts", status_code=201)
+    def create_group_cart(auth=Auth):
+        return service.create_shared_cart(*auth)
+
+    @app.post("/api/group-carts/join")
+    def join_group_cart(body: SharedCartJoin, auth=Auth):
+        return service.join_shared_cart(*auth, body.invite_code)
+
+    @app.get("/api/group-carts/{cart_id}")
+    def read_group_cart(cart_id: str, auth=Auth):
+        return service.read_shared_cart(*auth, cart_id)
+
+    @app.post("/api/group-carts/{cart_id}/items")
+    def update_group_cart_item(cart_id: str, body: SharedCartItemIn, auth=Auth):
+        return service.update_shared_cart_item(*auth, cart_id, body.dish_id, body.quantity, body.mode)
+
+    @app.delete("/api/group-carts/{cart_id}/members/me")
+    def leave_group_cart(cart_id: str, auth=Auth):
+        return service.leave_shared_cart(*auth, cart_id)
+
+    @app.post("/api/group-carts/{cart_id}/transfer")
+    def transfer_group_cart(cart_id: str, auth=Auth):
+        return service.transfer_shared_cart(*auth, cart_id)
+
     @app.get("/api/restaurants")
     def restaurants(cuisine: str | None = None, veg_only: bool = False, max_price: int | None = None,
-                    min_rating: float = 0, max_eta_minutes: int | None = None, dish_query: str | None = None, auth=Auth):
+                    min_rating: float = 0, max_eta_minutes: int | None = None, dish_query: str | None = None,
+                    exclude_categories: list[Literal["desserts", "snacks"]] | None = None,
+                    course: Literal["main"] | None = None, max_total: int | None = None, auth=Auth):
         return service.search_restaurants(*auth, cuisine=cuisine, veg_only=veg_only, max_price=max_price,
                                           min_rating=min_rating, max_eta_minutes=max_eta_minutes,
-                                          dish_query=dish_query, limit=20)
+                                          dish_query=dish_query, exclude_categories=exclude_categories,
+                                          course=course, max_total=max_total, limit=20)
 
     @app.get("/api/restaurants/{restaurant_id}/menu")
     def menu(restaurant_id: str, max_price: int | None = None, max_spice: int | None = None, auth=Auth):
@@ -179,7 +223,7 @@ def create_app() -> FastAPI:
 
     @app.post("/api/orders/place")
     def place(body: PlaceIn, auth=Auth):
-        return service.place_order(*auth, body.confirmation_id)
+        return service.place_order(*auth, body.confirmation_id, body.explicit_confirmation)
 
     @app.get("/api/orders")
     def orders(auth=Auth):
@@ -190,8 +234,12 @@ def create_app() -> FastAPI:
         return service.track_order(*auth, order_id)
 
     @app.post("/api/orders/{order_id}/cancel")
-    def cancel(order_id: str, auth=Auth):
-        return service.cancel_order(*auth, order_id)
+    def cancel(order_id: str, body: CancelIn, auth=Auth):
+        return service.cancel_order(*auth, order_id, body.explicit_confirmation, body.confirmation_id)
+
+    @app.post("/api/orders/{order_id}/cancel/preview")
+    def cancel_preview(order_id: str, auth=Auth):
+        return service.preview_cancellation(*auth, order_id)
 
     @app.get("/api/orders/{order_id}/events")
     async def events(order_id: str, authorization: str | None = Header(None)):

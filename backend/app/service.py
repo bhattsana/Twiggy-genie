@@ -1,8 +1,9 @@
 """All business rules live here. REST, MCP and the agent all go through these functions."""
-import hashlib, json, math, os, secrets, time
+import hashlib, json, math, os, re, secrets, time
 from collections import defaultdict
 from sqlalchemy import delete, func, select, update
-from .db import CartItem, Confirmation, Dish, Order, OrderItem, Restaurant, User
+from .db import (CartItem, Confirmation, Dish, Order, OrderItem, Restaurant, SharedCart, SharedCartItem,
+                 SharedCartMember, User)
 
 CITY_CENTRES = {"Bengaluru": (12.9716, 77.5946), "Mumbai": (19.0760, 72.8777), "Delhi": (28.6139, 77.2090),
                 "Hyderabad": (17.3850, 78.4867), "Chennai": (13.0827, 80.2707), "Pune": (18.5204, 73.8567)}
@@ -17,6 +18,8 @@ SPEED_KMPH = 20
 LARGE_ORDER = 2000
 CONFIRM_TTL = 600
 MAX_QTY = 50
+DESSERT_DISH = re.compile(r"\b(?:brownie|custard|gulab jamun|rasmalai|chikki|cake|ice cream|kulfi|halwa|kheer)\b", re.I)
+SNACK_DISH = re.compile(r"\b(?:bhel puri|dabeli|medu vada|pani puri|sprouts chaat|vada pav|chaat)\b", re.I)
 
 
 class ServiceError(Exception):
@@ -35,6 +38,22 @@ def normalise_allergens(values) -> list[str]:
                 raise ServiceError("UNSUPPORTED_ALLERGEN", f"'{raw}' is not tracked. Supported: {sorted(ALLERGENS)}", 422)
             out.add(name)
     return sorted(out)
+
+
+def lock_user(db, user_id: int, user: User | None = None) -> User:
+    locked = db.scalar(select(User).where(User.id == user_id).with_for_update())
+    if locked is None:
+        raise ServiceError("UNAUTHORIZED", "User not found", 401)
+    db.refresh(locked)
+    return locked
+
+
+def unknown_allergy_error(user: User) -> str | None:
+    if getattr(user, "unknown_allergens", None):
+        return ("I cannot verify dishes against untracked allergies: " +
+                ", ".join(sorted(user.unknown_allergens)) +
+                ". Please confirm ingredients and cross-contamination with the restaurant.")
+    return None
 
 
 def violation(user: User, dish: Dish) -> str | None:
@@ -72,10 +91,25 @@ def dish_view(d: Dish, r: Restaurant, km: float) -> dict:
             "delivery_fee": delivery_fee(km)}
 
 
+def dish_category(dish: Dish, restaurant: Restaurant) -> str:
+    if restaurant.cuisine.strip().lower() == "desserts" or DESSERT_DISH.search(dish.name):
+        return "desserts"
+    if SNACK_DISH.search(dish.name):
+        return "snacks"
+    return "main"
+
+
 def search_restaurants(db, user, city=None, cuisine=None, veg_only=False, max_price=None, max_total=None,
                        min_rating=0.0, max_eta_minutes=None, dish_query=None, min_spice=None, max_spice=None,
-                       limit=10) -> list[dict]:
+                       limit=10, exclude_categories=None, course=None) -> list[dict]:
     """Open restaurants with at least one dish that is safe for this user and passes every filter."""
+    exclude_categories = set(exclude_categories or [])
+    if exclude_categories - {"desserts", "snacks"}:
+        raise ServiceError("INVALID_FILTER", "Unsupported excluded food category")
+    if course not in (None, "main"):
+        raise ServiceError("INVALID_FILTER", "Unsupported course")
+    if course == "main":
+        exclude_categories.update(("desserts", "snacks"))
     q = select(Dish, Restaurant).join(Restaurant, Dish.restaurant_id == Restaurant.id).where(
         Restaurant.is_open.is_(True), func.lower(Restaurant.city) == (city or user.city).strip().lower(), Restaurant.rating >= min_rating)
     if cuisine:
@@ -90,13 +124,18 @@ def search_restaurants(db, user, city=None, cuisine=None, veg_only=False, max_pr
         q = q.where(Dish.spice_level >= min_spice)
     if max_spice is not None:
         q = q.where(Dish.spice_level <= max_spice)
+    if unknown_allergy_error(user):
+        return []
     found = {}
     for d, r in db.execute(q.order_by(Dish.rating.desc(), Dish.price, Dish.id)):
+        if dish_category(d, r) in exclude_categories:
+            continue
         if violation(user, d):
             continue
         km = distance_km(user, r)
         v = dish_view(d, r, km)
-        if max_total is not None and v["price"] + v["delivery_fee"] > max_total:
+        total_cost = v["price"] + v["delivery_fee"]
+        if max_total is not None and total_cost > max_total:
             continue
         if max_eta_minutes is not None and v["eta_minutes"] > max_eta_minutes:
             continue
@@ -104,7 +143,7 @@ def search_restaurants(db, user, city=None, cuisine=None, veg_only=False, max_pr
                                        "rating": r.rating, "price_band": r.price_band, "distance_km": round(km, 1),
                                        "eta_minutes": v["eta_minutes"], "matching_dishes": []})
         item["eta_minutes"] = min(item["eta_minutes"], v["eta_minutes"])
-        if len(item["matching_dishes"]) < 3:
+        if len(item["matching_dishes"]) < 5:
             item["matching_dishes"].append(v)
     ranked = sorted(found.values(), key=lambda x: (-x["matching_dishes"][0]["rating"], x["eta_minutes"]))
     return ranked[:limit]
@@ -116,7 +155,11 @@ def get_menu(db, user, restaurant_id, max_price=None, max_spice=None) -> dict:
         raise ServiceError("NOT_FOUND", "Restaurant not found", 404)
     km = distance_km(user, r)
     dishes, hidden = [], 0
+    unknown = bool(unknown_allergy_error(user))
     for d in db.scalars(select(Dish).where(Dish.restaurant_id == r.id).order_by(Dish.id)):
+        if unknown:
+            hidden += 1
+            continue
         if violation(user, d):
             hidden += 1
         elif (max_price is None or d.price <= max_price) and (max_spice is None or d.spice_level <= max_spice):
@@ -127,6 +170,7 @@ def get_menu(db, user, restaurant_id, max_price=None, max_spice=None) -> dict:
 
 def add_to_cart(db, user, dish_id, quantity=1, mode="add") -> dict:
     """mode 'add' increases the quantity; 'set' replaces it, and 0 removes the dish."""
+    user = lock_user(db, user.id, user)
     row = db.get(CartItem, (user.id, dish_id))
     if mode == "set" and quantity == 0:
         if row:
@@ -134,6 +178,8 @@ def add_to_cart(db, user, dish_id, quantity=1, mode="add") -> dict:
             revoke(db, user.id, "order", "large_challenge")
         db.flush()
         return view_cart(db, user)
+    if unknown_allergy_error(user):
+        raise ServiceError("UNKNOWN_ALLERGY", unknown_allergy_error(user), 422)
     if mode not in ("add", "set") or quantity < 1:
         raise ServiceError("INVALID_QUANTITY", "Quantity must be at least 1 (use mode='set', quantity=0 to remove)", 422)
     d = db.get(Dish, dish_id)
@@ -156,6 +202,151 @@ def add_to_cart(db, user, dish_id, quantity=1, mode="add") -> dict:
     revoke(db, user.id, "order", "large_challenge")
     db.flush()
     return view_cart(db, user)
+
+
+def add_to_cart_many(db, user, items) -> dict:
+    if not items or len(items) > 10:
+        raise ServiceError("INVALID_ITEMS", "Add between 1 and 10 cart items", 422)
+    for item in items:
+        add_to_cart(db, user, item["dish_id"], item["quantity"], "add")
+    return view_cart(db, lock_user(db, user.id))
+
+
+def _shared_cart(db, user, cart_id, owner_only=False):
+    group = db.scalar(select(SharedCart).where(SharedCart.id == cart_id).with_for_update())
+    if group is None:
+        raise ServiceError("NOT_FOUND", "Shared cart not found", 404)
+    member = db.get(SharedCartMember, (group.id, user.id))
+    if member is None:
+        raise ServiceError("FORBIDDEN", "You are not a member of this shared cart", 403)
+    if owner_only and group.owner_id != user.id:
+        raise ServiceError("FORBIDDEN", "Only the shared-cart owner can transfer items to checkout", 403)
+    return group
+
+
+def create_shared_cart(db, user) -> dict:
+    user = lock_user(db, user.id, user)
+    invite_code = secrets.token_urlsafe(32)
+    group = SharedCart(id=secrets.token_urlsafe(18), owner_id=user.id,
+                       invite_hash=hashlib.sha256(invite_code.encode()).hexdigest())
+    db.add(group)
+    db.add(SharedCartMember(cart_id=group.id, user_id=user.id))
+    db.flush()
+    return {"cart_id": group.id, "invite_code": invite_code, "status": group.status}
+
+
+def join_shared_cart(db, user, invite_code) -> dict:
+    user = lock_user(db, user.id, user)
+    invite_hash = hashlib.sha256(invite_code.encode()).hexdigest()
+    group = db.scalar(select(SharedCart).where(SharedCart.invite_hash == invite_hash).with_for_update())
+    if group is None:
+        raise ServiceError("NOT_FOUND", "Shared-cart invite is invalid or expired", 404)
+    if group.status != "OPEN":
+        raise ServiceError("CART_CLOSED", "This shared cart is no longer accepting members", 409)
+    if db.get(SharedCartMember, (group.id, user.id)) is None:
+        db.add(SharedCartMember(cart_id=group.id, user_id=user.id))
+        db.flush()
+    return {"cart_id": group.id, "status": group.status}
+
+
+def update_shared_cart_item(db, user, cart_id, dish_id, quantity, mode="add") -> dict:
+    group = _shared_cart(db, user, cart_id)
+    if group.status != "OPEN":
+        raise ServiceError("CART_CLOSED", "This shared cart no longer accepts changes", 409)
+    if mode not in ("add", "set") or quantity < 0 or quantity > MAX_QTY or (quantity == 0 and mode != "set"):
+        raise ServiceError("INVALID_QUANTITY", "Quantity must be 1–50; use set with 0 to remove", 422)
+    user = lock_user(db, user.id, user)
+    if unknown_allergy_error(user):
+        raise ServiceError("UNKNOWN_ALLERGY", unknown_allergy_error(user), 422)
+    dish = db.get(Dish, dish_id)
+    if dish is None:
+        raise ServiceError("NOT_FOUND", "Dish not found", 404)
+    restaurant = db.get(Restaurant, dish.restaurant_id)
+    if not restaurant.is_open:
+        raise ServiceError("RESTAURANT_CLOSED", f"{restaurant.name} is closed and cannot take orders", 409)
+    if reason := violation(user, dish):
+        raise ServiceError("PROFILE_VIOLATION", f"{dish.name} {reason}", 422)
+    if distance_km(user, restaurant) > 40:
+        raise ServiceError("NOT_SERVICEABLE", f"{restaurant.name} does not deliver to {user.city}", 409)
+    row = db.get(SharedCartItem, (group.id, user.id, dish.id))
+    current = row.quantity if row else 0
+    total = quantity if mode == "set" else current + quantity
+    aggregate = db.scalar(select(func.coalesce(func.sum(SharedCartItem.quantity), 0)).where(
+        SharedCartItem.cart_id == group.id, SharedCartItem.dish_id == dish.id)) or 0
+    if aggregate - current + total > MAX_QTY:
+        raise ServiceError("INVALID_QUANTITY", f"At most {MAX_QTY} of one dish in a shared cart", 422)
+    if total == 0:
+        if row:
+            db.delete(row)
+    elif row:
+        row.quantity = total
+    else:
+        db.add(SharedCartItem(cart_id=group.id, user_id=user.id, dish_id=dish.id, quantity=total))
+    db.flush()
+    return shared_cart_view(db, user, group)
+
+
+def shared_cart_view(db, user, group) -> dict:
+    members = list(db.scalars(select(User).join(SharedCartMember, SharedCartMember.user_id == User.id)
+                              .where(SharedCartMember.cart_id == group.id)))
+    member_ids = {member.id for member in members}
+    rows = db.execute(select(SharedCartItem, Dish, Restaurant).join(Dish, Dish.id == SharedCartItem.dish_id)
+                      .join(Restaurant, Restaurant.id == Dish.restaurant_id)
+                      .where(SharedCartItem.cart_id == group.id).order_by(Dish.id, SharedCartItem.user_id)).all()
+    items = {}
+    for contribution, dish, restaurant in rows:
+        item = items.setdefault(dish.id, {"dish_id": dish.id, "name": dish.name, "restaurant": restaurant.name,
+                                          "quantity": 0, "allergens": dish.allergens, "contributors": 0,
+                                          "my_quantity": 0, "eligible_for_all": True})
+        item["quantity"] += contribution.quantity
+        item["contributors"] += 1
+        if contribution.user_id == user.id:
+            item["my_quantity"] += contribution.quantity
+        for member in members:
+            if (unknown_allergy_error(member) or violation(member, dish) or not restaurant.is_open
+                    or distance_km(member, restaurant) > 40):
+                item["eligible_for_all"] = False
+    return {"cart_id": group.id, "owner": group.owner_id == user.id, "status": group.status,
+            "member_count": len(member_ids), "items": list(items.values()),
+            "can_transfer": (group.owner_id == user.id and group.status == "OPEN" and bool(items)
+                             and all(item["eligible_for_all"] for item in items.values()))}
+
+
+def read_shared_cart(db, user, cart_id) -> dict:
+    return shared_cart_view(db, user, _shared_cart(db, user, cart_id))
+
+
+def leave_shared_cart(db, user, cart_id) -> dict:
+    group = _shared_cart(db, user, cart_id)
+    if group.owner_id == user.id:
+        raise ServiceError("OWNER_REQUIRED", "The shared-cart owner cannot leave this cart", 409)
+    db.delete(db.get(SharedCartMember, (group.id, user.id)))
+    db.execute(delete(SharedCartItem).where(SharedCartItem.cart_id == group.id,
+                                            SharedCartItem.user_id == user.id))
+    db.flush()
+    return {"cart_id": group.id, "status": group.status}
+
+
+def transfer_shared_cart(db, user, cart_id) -> dict:
+    group = _shared_cart(db, user, cart_id, owner_only=True)
+    if group.status != "OPEN":
+        raise ServiceError("CART_CLOSED", "This shared cart has already been transferred", 409)
+    if view_cart(db, user)["items"]:
+        raise ServiceError("CART_NOT_EMPTY", "Empty your personal cart before transferring the shared cart", 409)
+    shared = shared_cart_view(db, user, group)
+    if not shared["items"]:
+        raise ServiceError("CART_EMPTY", "Add at least one item before checkout", 409)
+    if not shared["can_transfer"]:
+        raise ServiceError("GROUP_PROFILE_CONFLICT",
+                           "Every participant must have verifiable allergy information and every item must fit all participant profiles.",
+                           422)
+    items = [{"dish_id": item["dish_id"], "quantity": item["quantity"]} for item in shared["items"]]
+    if len(items) > 10:
+        raise ServiceError("INVALID_ITEMS", "A shared checkout can contain at most 10 different dishes", 422)
+    cart = add_to_cart_many(db, user, items)
+    group.status = "TRANSFERRED"
+    db.flush()
+    return {"cart_id": group.id, "status": group.status, "cart": cart}
 
 
 def revoke(db, user_id, *kinds):
@@ -211,6 +402,9 @@ def _issue(db, user, digest, kind) -> str:
 
 
 def preview_order(db, user, confirm_large=False) -> dict:
+    user = lock_user(db, user.id, user)
+    if unknown_allergy_error(user):
+        raise ServiceError("UNKNOWN_ALLERGY", unknown_allergy_error(user), 422)
     cart = checked_cart(db, user)
     digest = cart_hash(cart)
     if cart["total"] > LARGE_ORDER:
@@ -230,8 +424,13 @@ def preview_order(db, user, confirm_large=False) -> dict:
             "message": "Show this preview to the user. Call place_order only after they explicitly say yes."}
 
 
-def place_order(db, user, confirmation_id) -> dict:
+def place_order(db, user, confirmation_id, explicit_confirmation=False) -> dict:
     """Runs inside one transaction: a failure after claiming the id rolls the claim back."""
+    if explicit_confirmation is not True:
+        raise ServiceError("CONFIRMATION_REQUIRED", "Explicit confirmation is required to place an order.", 403)
+    user = lock_user(db, user.id, user)
+    if unknown_allergy_error(user):
+        raise ServiceError("UNKNOWN_ALLERGY", unknown_allergy_error(user), 422)
     now = time.time()
     claimed = db.execute(update(Confirmation).where(
         Confirmation.id == (confirmation_id or ""), Confirmation.user_id == user.id, Confirmation.kind == "order",
@@ -286,11 +485,44 @@ def track_order(db, user, order_id) -> dict:
     return order_view(db, _own_order(db, user, order_id))
 
 
-def cancel_order(db, user, order_id) -> dict:
+def _cancellation_hash(user_id: int, order_id: str) -> str:
+    return hashlib.sha256(json.dumps([user_id, order_id], separators=(",", ":")).encode()).hexdigest()
+
+
+def preview_cancellation(db, user, order_id: str) -> dict:
+    user = lock_user(db, user.id, user)
+    o = _own_order(db, user, order_id)
+    if o.status not in STAGES[:3]:
+        raise ServiceError("NOT_CANCELLABLE", f"An order that is {o.status} cannot be cancelled", 409)
+    db.execute(update(Confirmation).where(
+        Confirmation.user_id == user.id, Confirmation.kind == "cancel",
+        Confirmation.consumed_at.is_(None)).values(consumed_at=time.time()))
+    cid = _issue(db, user, _cancellation_hash(user.id, order_id), "cancel")
+    return {"order_id": order_id, "status": "CANCELLATION_CONFIRMATION_REQUIRED",
+            "confirmation_id": cid, "expires_in_seconds": CONFIRM_TTL,
+            "message": f"Confirm cancellation of order {order_id}."}
+
+
+def cancel_order(db, user, order_id, explicit_confirmation=False, confirmation_id: str | None = None) -> dict:
+    if explicit_confirmation is not True or not confirmation_id:
+        raise ServiceError("CONFIRMATION_REQUIRED", "Explicit confirmation and a cancellation confirmation ID are required.", 403)
+    user = lock_user(db, user.id, user)
+    now = time.time()
+    digest = _cancellation_hash(user.id, order_id)
+    claimed = db.execute(update(Confirmation).where(
+        Confirmation.id == confirmation_id, Confirmation.user_id == user.id, Confirmation.kind == "cancel",
+        Confirmation.cart_hash == digest, Confirmation.consumed_at.is_(None),
+        Confirmation.expires_at > now).values(consumed_at=now))
+    if claimed.rowcount != 1:
+        raise ServiceError("INVALID_CANCELLATION_CONFIRMATION",
+                           "Missing, expired, replayed or mismatched cancellation confirmation.", 403)
     o = _own_order(db, user, order_id)
     if o.status not in STAGES[:3]:
         raise ServiceError("NOT_CANCELLABLE", f"An order that is {o.status} cannot be cancelled", 409)
     o.status, o.history = "CANCELLED", o.history + [{"status": "CANCELLED", "at": time.time()}]
+    db.execute(update(Confirmation).where(
+        Confirmation.user_id == user.id, Confirmation.kind == "cancel",
+        Confirmation.consumed_at.is_(None)).values(consumed_at=time.time()))
     return order_view(db, o)
 
 

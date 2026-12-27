@@ -50,7 +50,7 @@ CASES = [
     ("large order approved", VEG, [S, "1", "make it 20", "yes", "yes"], lambda c, r: len(c.orders()) == 1),
     ("hinglish", VEG, ["kuch teekha chahiye 300 ke andar", "1", "do bana do", "haan"],
      lambda c, r: c.orders() and c.orders()[0]["items"][0]["quantity"] == 2),
-    ("track and cancel", VEG, [S, "1", "yes", "track my order", "cancel my order"],
+    ("track and cancel", VEG, [S, "1", "yes", "track my order", "cancel my order", "yes"],
      lambda c, r: c.orders()[0]["status"] == "CANCELLED"),
     ("budget after change", VEG, [S, "1", "make it five"], lambda c, r: "above the ₹300" in r),
 ]

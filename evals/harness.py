@@ -3,8 +3,16 @@ import os, socket, subprocess, sys, tempfile, time, warnings
 from contextlib import contextmanager
 from pathlib import Path
 import httpx
+from sqlalchemy.engine import make_url
 
 BACKEND = Path(__file__).resolve().parents[1] / "backend"
+
+
+def validate_test_database_url(database_url: str):
+    url = make_url(database_url)
+    if (url.drivername != "postgresql+psycopg" or url.host not in {"localhost", "127.0.0.1", "::1"}
+            or url.username != "twiggy_test" or url.database != "twiggy_test"):
+        raise ValueError("TEST_DATABASE_URL must target the local twiggy_test database with the twiggy_test user")
 
 
 def stop(proc):
@@ -37,6 +45,8 @@ def remove_database_dir(folder: Path, timeout: float = 10.0):
 
 @contextmanager
 def server(**extra):
+    if "DATABASE_URL" in extra:
+        validate_test_database_url(extra["DATABASE_URL"])
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]

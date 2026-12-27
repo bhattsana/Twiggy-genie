@@ -28,12 +28,14 @@ async def main(base):
             await call("get_menu", restaurant_id=place["restaurant_id"])
             await call("add_to_cart", dish_id=place["matching_dishes"][0]["dish_id"])
             await call("view_cart")
-            await call("place_order", ok=False, confirmation_id="made-up")
+            await call("place_order", ok=False, confirmation_id="made-up", explicit_confirmation=True)
             preview = await call("preview_order")
-            order = await call("place_order", confirmation_id=preview["confirmation_id"])
-            await call("place_order", ok=False, confirmation_id=preview["confirmation_id"])
+            order = await call("place_order", confirmation_id=preview["confirmation_id"], explicit_confirmation=True)
+            await call("place_order", ok=False, confirmation_id=preview["confirmation_id"], explicit_confirmation=True)
             await call("track_order", order_id=order["order_id"])
-            await call("cancel_order", order_id=order["order_id"])
+            cancel_preview = await call("cancel_order", order_id=order["order_id"])
+            await call("cancel_order", order_id=order["order_id"],
+                       confirmation_id=cancel_preview["confirmation_id"], explicit_confirmation=True)
     print("ALL CHECKS PASSED for", base)
 
 

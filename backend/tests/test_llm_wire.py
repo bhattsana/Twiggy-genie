@@ -1,5 +1,6 @@
 """LLM planner over real HTTP: real openai client, real MCP server, a scripted OpenAI-compatible model."""
 import json, sys, threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import httpx, pytest
@@ -26,7 +27,24 @@ class Model(BaseHTTPRequestHandler):
             self.send_response(401)
             self.end_headers()
             return
-        call = None if done else ("add_to_cart", {"dish_id": PEANUT["id"]})
+        if user == "malformed":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            self.wfile.write(b"data: {not-json}\n\ndata: [DONE]\n\n")
+            return
+        if user == "timeout":
+            time.sleep(1)
+            self.send_response(200)
+            self.end_headers()
+            return
+        if done:
+            call = None
+        elif "my total budget including delivery is" in user.lower():
+            call = ("search_restaurants", {"max_total": 10000, "limit": 1, "veg_only": True,
+                                           "course": "main", "exclude_categories": ["desserts", "snacks"]})
+        else:
+            call = ("add_to_cart", {"dish_id": PEANUT["id"]})
         delta = {"content": "That dish is blocked for you."} if done else {"tool_calls": [{
             "index": 0, "id": "c1", "type": "function", "function": {"name": call[0], "arguments": json.dumps(call[1])}}]}
         chunk = {"id": "x", "object": "chat.completion.chunk", "created": 0, "model": "fake",
@@ -41,7 +59,8 @@ class Model(BaseHTTPRequestHandler):
 def base():
     model = ThreadingHTTPServer(("127.0.0.1", 0), Model)
     threading.Thread(target=model.serve_forever, daemon=True).start()
-    with server(LLM_API_KEY="fake", LLM_BASE_URL=f"http://127.0.0.1:{model.server_port}/v1", LLM_MODEL="fake") as (url, _):
+    with server(LLM_API_KEY="fake", LLM_BASE_URL=f"http://127.0.0.1:{model.server_port}/v1",
+                LLM_MODEL="fake", LLM_TIMEOUT_SECONDS="0.2") as (url, _):
         yield url
     model.shutdown()
 
@@ -73,3 +92,33 @@ def test_dish_questions_never_reach_the_model(base):
     seen = len(SEEN)
     events = chat(base, token(base, city="Delhi"), "Is the Chilli Paneer from Royal Point 3 peanut free?")
     assert len(SEEN) == seen and events[-1]["mode"] == "gate"
+
+
+def test_malformed_llm_response_falls_back(base):
+    events = chat(base, token(base), "malformed")
+    assert any(e["type"] == "notice" for e in events)
+    assert events[-1]["mode"] == "rules"
+
+
+def test_llm_timeout_falls_back(base):
+    events = chat(base, token(base), "timeout")
+    assert any(e["type"] == "notice" for e in events)
+    assert events[-1]["mode"] == "rules"
+
+
+def test_llm_cannot_expand_explicit_total_budget(base):
+    t = token(base, diet="veg")
+    prompt = ("I want a proper vegetarian main course for dinner. No desserts, no snacks. "
+              "My total budget including delivery is ₹350. Show me the best 5 options.")
+    events = chat(base, t, prompt)
+    search = next(e["input"] for e in events if e["type"] == "tool_start"
+                  and e["tool"] == "search_restaurants")
+    assert search["max_total"] == 350
+    assert search["limit"] >= 5
+
+    tool_result = next(m["content"] for m in reversed(SEEN[-1]["messages"]) if m["role"] == "tool")
+    restaurants = json.loads(tool_result)["restaurants"]
+    dishes = [dish for restaurant in restaurants for dish in restaurant["matching_dishes"]]
+    assert dishes
+    assert len(dishes) <= 5
+    assert all(dish["price"] + dish["delivery_fee"] <= 350 for dish in dishes)

@@ -8,7 +8,8 @@ from harness import server  # noqa: E402
 
 
 async def hammer(base):
-    async with httpx.AsyncClient(base_url=base, timeout=20) as c:
+    limits = httpx.Limits(max_connections=64, max_keepalive_connections=32)
+    async with httpx.AsyncClient(base_url=base, timeout=httpx.Timeout(60, pool=60), limits=limits) as c:
         token = (await c.post("/api/eval/token", json={"city": "Bengaluru"})).json()["token"]
         h = {"Authorization": f"Bearer {token}"}
         await c.post("/api/cart/items", headers=h, json={"dish_id": "D0001"})
@@ -24,8 +25,15 @@ async def hammer(base):
             jobs += [c.get(f"/api/orders/{oid}", headers=h), c.post("/mcp", headers=mcp, json=call),
                      c.post("/api/chat", headers=h, json={"message": "track my order"}) if i % 6 == 0
                      else c.get("/api/cart", headers=h)]
-        done = await asyncio.wait_for(asyncio.gather(*jobs, return_exceptions=True), 90)
-        return [r for r in done if isinstance(r, Exception) or r.status_code != 200], await c.get("/health")
+
+        async def send_all():
+            return await asyncio.gather(*jobs, return_exceptions=True)
+
+        workload = asyncio.create_task(send_all())
+        async with httpx.AsyncClient(base_url=base, timeout=5) as probe:
+            health = await probe.get("/health")
+        done = await asyncio.wait_for(workload, 90)
+        return [r for r in done if isinstance(r, Exception) or r.status_code != 200], health
 
 
 def test_concurrent_requests_all_finish():

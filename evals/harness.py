@@ -28,4 +28,7 @@ def server(**extra):
             yield base, f"{tmp}/t.db"
         finally:
             proc.terminate()
-            proc.wait()
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()  # a frozen server ignores SIGTERM

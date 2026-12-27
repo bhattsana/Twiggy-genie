@@ -36,6 +36,9 @@ A cart is the set of a user's rows: there is no cart id to steal. Schema is crea
 
 **Order status:** computed from elapsed time when read, so no worker process and restarts are harmless. History is persisted on read.
 
+## Concurrency
+Database work reached from async code (MCP tools, token checks, agent state, SSE reads) runs in worker threads. Run on the event loop, one lock or connection-pool wait froze every request on Postgres. `tests/test_concurrency.py` guards this.
+
 ## Security
 - Restaurant descriptions are never returned by any endpoint or tool, so injected text cannot reach a model through them. Other catalogue text is treated as data.
 - No tool can change the delivery address.

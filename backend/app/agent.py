@@ -4,7 +4,7 @@ Two planners share one safety layer: an LLM tool-calling loop (when LLM_API_KEY 
 planner (no key, or the LLM call fails). Order placement is done only by this code, on an explicit yes to the
 pending preview; the LLM is never given place_order.
 """
-import json, logging, os, re
+import asyncio, json, logging, os, re
 from contextlib import asynccontextmanager
 from mcp import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
@@ -61,13 +61,27 @@ async def mcp_session(token: str):
 class Turn:
     def __init__(self, mcp, user_id, emit):
         self.mcp, self.user_id, self.emit = mcp, user_id, emit
-        with Session() as db:
-            convo = db.get(Conversation, user_id)
-            self.state = dict(convo.state) if convo else {}
-            self.history = list(convo.messages) if convo else []
-            self.user = db.get(User, user_id)
         self.usage = {"prompt_tokens": 0, "completion_tokens": 0}
         self.mutated = False
+
+    def load(self):
+        with Session() as db:
+            convo = db.get(Conversation, self.user_id)
+            self.state = dict(convo.state) if convo else {}
+            self.history = list(convo.messages) if convo else []
+            self.user = db.get(User, self.user_id)
+
+    def restaurant_names(self):
+        with Session() as db:
+            return db.execute(select(Restaurant.id, Restaurant.name).where(Restaurant.city == self.user.city)).all()
+
+    def save(self, message, reply):
+        with Session.begin() as db:
+            convo = db.get(Conversation, self.user_id) or Conversation(user_id=self.user_id)
+            convo.state = self.state
+            convo.messages = (self.history + [{"role": "user", "content": message},
+                                              {"role": "assistant", "content": reply}])[-40:]
+            db.add(convo)
 
     async def tool(self, name, **args):
         self.mutated |= name in ("add_to_cart", "cancel_order")
@@ -248,8 +262,7 @@ class Turn:
         spicy = bool(re.search(r"(?<!less )\bspicy\b|\bhot\b", cleaned))
         mild = bool(re.search(r"\bmild\b|\blight\b|less spicy|not spicy", cleaned))
         meal = re.search(r"\b(food|lunch|dinner|breakfast|snack|meal|veg|vegetarian|jain)\b", cleaned)
-        with Session() as db:
-            names = db.execute(select(Restaurant.id, Restaurant.name).where(Restaurant.city == self.user.city)).all()
+        names = await asyncio.to_thread(self.restaurant_names)
         place = next((rid for rid, name in names if re.search(rf"\b{re.escape(name.lower())}\b", text)), None)
         asked_from = re.search(r"\bfrom ([\w ]+? \d+)\b", text)
         if asked_from and not place:
@@ -376,8 +389,9 @@ class Turn:
         for pattern, repl in HINGLISH:
             text = re.sub(pattern, repl, text)
         self.streamed = False
+        await asyncio.to_thread(self.load)
         try:
-            note = self.tighten_profile(text)
+            note = await asyncio.to_thread(self.tighten_profile, text)
             reply = await self.confirm(text)
             if untracked := declared_allergies(text)[1]:
                 self.state["untracked"] = sorted(set(self.state.get("untracked", [])) | set(untracked))
@@ -407,11 +421,6 @@ class Turn:
             await self.emit({"type": "token", "text": full})
         elif note:
             await self.emit({"type": "token", "text": f"\n{note}"})
-        with Session.begin() as db:
-            convo = db.get(Conversation, self.user_id) or Conversation(user_id=self.user_id)
-            convo.state = self.state
-            convo.messages = (self.history + [{"role": "user", "content": message},
-                                              {"role": "assistant", "content": full}])[-40:]
-            db.add(convo)
+        await asyncio.to_thread(self.save, message, full)
         await self.emit({"type": "done", "mode": mode, "usage": self.usage})
         return full

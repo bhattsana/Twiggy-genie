@@ -34,6 +34,9 @@ Say what is true: Claude (AI) wrote the code and tests from your brief. Explain 
 
 **19–20 Limits and next.** The server cannot prove a human saw a preview when an external client drives. No rate limiting. Delivery distance is straight-line. Next: unseen eval set, preference memory.
 
+## Second real bug: the server froze on Postgres
+180 mixed requests: 179 failed and `/health` stopped answering. SQLite passed, so local tests missed it. Database calls on the event loop could block it while the request holding the lock or connection needed that loop to finish. Fix: `asyncio.to_thread` (see `_run` in `mcp_server.py`). Lesson: load-test on the production database.
+
 ## Questions and follow-ups
 **Why is a prompt instruction not enough?** A model can ignore or be talked out of it, and external clients have their own prompts.
 *What if `place_order` only checked that the id exists?* Another user's id, an expired or used one, or one for a different cart would all work.

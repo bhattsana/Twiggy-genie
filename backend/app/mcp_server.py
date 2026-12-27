@@ -1,4 +1,5 @@
 """The eight Twiggy tools over Streamable HTTP. The user always comes from the bearer token, never from arguments."""
+import asyncio
 from typing import Annotated, Literal
 from mcp.server.fastmcp import Context, FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
@@ -107,7 +108,12 @@ class OrderOut(BaseModel):
     items: list[OrderLine]
 
 
-def _run(ctx: Context, fn, *args, **kwargs):
+async def _run(ctx: Context, fn, *args, **kwargs):
+    # database work runs in a worker thread: a row-lock or pool wait must never freeze the event loop
+    return await asyncio.to_thread(_call, ctx, fn, *args, **kwargs)
+
+
+def _call(ctx: Context, fn, *args, **kwargs):
     uid = user_id_from_header(ctx.request_context.request.headers.get("authorization"))
     if uid is None:
         raise ValueError("UNAUTHORIZED: send a valid 'Authorization: Bearer <token>' header")
@@ -126,50 +132,50 @@ def build_mcp() -> FastMCP:
     Spice = Annotated[int | None, Field(ge=0, le=5)]
 
     @mcp.tool()
-    def search_restaurants(ctx: Context, city: str | None = None, cuisine: str | None = None, veg_only: bool = False,
+    async def search_restaurants(ctx: Context, city: str | None = None, cuisine: str | None = None, veg_only: bool = False,
                            max_price: Price = None, max_total: Price = None,
                            min_rating: Annotated[float, Field(ge=0, le=5)] = 0, max_eta_minutes: Price = None,
                            dish_query: str | None = None, min_spice: Spice = None, max_spice: Spice = None,
                            limit: Annotated[int, Field(ge=1, le=20)] = 8) -> SearchOut:
         """Search open restaurants. Returns only dishes safe for the user's profile. max_total includes delivery."""
         args = {k: v for k, v in locals().items() if k != "ctx"}
-        return SearchOut(restaurants=_run(ctx, service.search_restaurants, **args))
+        return SearchOut(restaurants=await _run(ctx, service.search_restaurants, **args))
 
     @mcp.tool()
-    def get_menu(ctx: Context, restaurant_id: str, max_price: Price = None, max_spice: Spice = None) -> MenuOut:
+    async def get_menu(ctx: Context, restaurant_id: str, max_price: Price = None, max_spice: Spice = None) -> MenuOut:
         """Get a restaurant menu, limited to dishes safe for the user's profile."""
-        return MenuOut(**_run(ctx, service.get_menu, restaurant_id, max_price, max_spice))
+        return MenuOut(**await _run(ctx, service.get_menu, restaurant_id, max_price, max_spice))
 
     @mcp.tool()
-    def add_to_cart(ctx: Context, dish_id: str, quantity: Annotated[int, Field(ge=0, le=50)] = 1,
+    async def add_to_cart(ctx: Context, dish_id: str, quantity: Annotated[int, Field(ge=0, le=50)] = 1,
                     mode: Literal["add", "set"] = "add") -> CartOut:
         """Add a dish. mode='set' changes the quantity; mode='set' with quantity=0 removes it."""
-        return CartOut(**_run(ctx, service.add_to_cart, dish_id, quantity, mode))
+        return CartOut(**await _run(ctx, service.add_to_cart, dish_id, quantity, mode))
 
     @mcp.tool()
-    def view_cart(ctx: Context) -> CartOut:
+    async def view_cart(ctx: Context) -> CartOut:
         """View the cart with delivery fee, total and ETA."""
-        return CartOut(**_run(ctx, service.view_cart))
+        return CartOut(**await _run(ctx, service.view_cart))
 
     @mcp.tool()
-    def preview_order(ctx: Context, confirm_large: bool = False) -> PreviewOut:
+    async def preview_order(ctx: Context, confirm_large: bool = False) -> PreviewOut:
         """Validate the cart and issue a single-use confirmation_id (10 minutes). Above ₹2000, set confirm_large=true
         on a second call, only after the user approves the amount."""
-        return PreviewOut(**_run(ctx, service.preview_order, confirm_large))
+        return PreviewOut(**await _run(ctx, service.preview_order, confirm_large))
 
     @mcp.tool()
-    def place_order(ctx: Context, confirmation_id: str) -> OrderOut:
+    async def place_order(ctx: Context, confirmation_id: str) -> OrderOut:
         """Place the order. Requires the confirmation_id from preview_order and the user's explicit approval."""
-        return OrderOut(**_run(ctx, service.place_order, confirmation_id))
+        return OrderOut(**await _run(ctx, service.place_order, confirmation_id))
 
     @mcp.tool()
-    def track_order(ctx: Context, order_id: str) -> OrderOut:
+    async def track_order(ctx: Context, order_id: str) -> OrderOut:
         """Get the current status of one of the user's orders."""
-        return OrderOut(**_run(ctx, service.track_order, order_id))
+        return OrderOut(**await _run(ctx, service.track_order, order_id))
 
     @mcp.tool()
-    def cancel_order(ctx: Context, order_id: str) -> OrderOut:
+    async def cancel_order(ctx: Context, order_id: str) -> OrderOut:
         """Cancel an order that has not yet left the restaurant."""
-        return OrderOut(**_run(ctx, service.cancel_order, order_id))
+        return OrderOut(**await _run(ctx, service.cancel_order, order_id))
 
     return mcp

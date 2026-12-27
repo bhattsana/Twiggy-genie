@@ -22,7 +22,8 @@ Environment variables are listed in `.env.example`. Set them in the shell or hos
 
 ## Tests and evaluation
 ```bash
-cd backend && python -m pytest -q
+cd backend && python -m pytest -q          # 20 tests
+# optional: set TEST_DATABASE_URL to an empty Postgres database to run the concurrency test against it
 cd .. && python evals/run_evals.py
 python evals/conversations.py   # 20 multi-turn conversations
 python evals/verify_deploy.py https://your-app   # all 8 tools against a live URL

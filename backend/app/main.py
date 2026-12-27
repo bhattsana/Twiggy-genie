@@ -74,7 +74,7 @@ def create_app() -> FastAPI:
     @app.middleware("http")
     async def require_mcp_token(request, call_next):
         if request.url.path.rstrip("/") == "/mcp" and request.method != "OPTIONS":
-            if user_id_from_header(request.headers.get("authorization")) is None:
+            if await asyncio.to_thread(user_id_from_header, request.headers.get("authorization")) is None:
                 return JSONResponse({"error": "UNAUTHORIZED", "message": "Bearer token required"}, 401,
                                     {"WWW-Authenticate": "Bearer"})
         return await call_next(request)
@@ -195,7 +195,7 @@ def create_app() -> FastAPI:
 
     @app.get("/api/orders/{order_id}/events")
     async def events(order_id: str, authorization: str | None = Header(None)):
-        uid = user_id_from_header(authorization)
+        uid = await asyncio.to_thread(user_id_from_header, authorization)
         if uid is None:
             raise HTTPException(401, "Invalid or missing token")
 
@@ -203,7 +203,7 @@ def create_app() -> FastAPI:
             with Session.begin() as db:
                 return service.track_order(db, db.get(User, uid), order_id)
 
-        first = read()  # raises 404 before the stream starts
+        first = await asyncio.to_thread(read)  # raises 404 before the stream starts
 
         async def stream():
             order, last = first, None
@@ -214,7 +214,7 @@ def create_app() -> FastAPI:
                 if last in ("DELIVERED", "CANCELLED"):
                     return
                 await asyncio.sleep(2)
-                order = read()
+                order = await asyncio.to_thread(read)
 
         return StreamingResponse(stream(), media_type="text/event-stream")
 
@@ -231,7 +231,7 @@ def create_app() -> FastAPI:
 
     @app.post("/api/chat")
     async def chat(body: ChatIn, authorization: str | None = Header(None)):
-        uid = user_id_from_header(authorization)
+        uid = await asyncio.to_thread(user_id_from_header, authorization)
         if uid is None:
             raise HTTPException(401, "Invalid or missing token")
         token, queue = authorization.split(" ", 1)[1], asyncio.Queue()
